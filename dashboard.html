@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI4I 2020 Predictive Maintenance Dashboard</title>
+<style>
+/* --- CSS --- */
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #1e1e1e;
+    color: #fff;
+}
+.dashboard-container {
+    display: flex;
+    flex-direction: row;
+    min-height: 100vh;
+}
+.sidebar {
+    width: 250px;
+    background-color: #2c2c2c;
+    padding: 20px;
+}
+.sidebar h2 {
+    font-size: 18px;
+}
+.main-content {
+    flex: 1;
+    padding: 20px;
+}
+section {
+    margin-bottom: 40px;
+}
+.charts {
+    display: flex;
+    gap: 20px;
+}
+canvas {
+    background-color: #fff;
+    border-radius: 8px;
+    padding: 10px;
+    flex: 1;
+}
+.prediction-form {
+    display: flex;
+    gap: 20px;
+}
+.prediction-form .col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+label {
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+}
+input, select, button {
+    padding: 5px;
+    margin-top: 5px;
+    border-radius: 4px;
+    border: none;
+    font-size: 14px;
+}
+button {
+    background-color: #007bff;
+    color: white;
+    cursor: pointer;
+}
+button:hover {
+    background-color: #0056b3;
+}
+#prediction-result {
+    margin-top: 15px;
+    font-weight: bold;
+    font-size: 16px;
+}
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+th, td {
+    border: 1px solid #ccc;
+    padding: 5px;
+    text-align: left;
+    color: #000;
+}
+</style>
+</head>
+<body>
+<div class="dashboard-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h2>📂 Upload your CSV</h2>
+        <input type="file" id="csvFile" accept=".csv">
+        <p id="csv-warning">Please upload a CSV file to proceed.</p>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <h1>⚙️ AI4I 2020 Predictive Maintenance Dashboard</h1>
+
+        <section id="dataset-preview">
+            <h2>📊 Dataset Preview</h2>
+            <div id="table-container"></div>
+            <p id="shape-info"></p>
+        </section>
+
+        <section id="eda">
+            <h2>📈 Exploratory Data Analysis</h2>
+            <div class="charts">
+                <canvas id="machine-type-chart"></canvas>
+                <canvas id="failure-chart"></canvas>
+            </div>
+        </section>
+
+        <section id="model-training">
+            <h2>🤖 Model Training</h2>
+            <p>Accuracy: <span id="accuracy">0.0000</span></p>
+            <pre id="confusion-matrix">Confusion Matrix Placeholder</pre>
+        </section>
+
+        <section id="prediction">
+            <h2>🔮 Predict Machine Failure</h2>
+            <div class="prediction-form">
+                <div class="col">
+                    <label>Air_temperature_K: <input type="number" id="air_temp" value="298" min="280" max="400"></label>
+                    <label>Process_temperature_K: <input type="number" id="process_temp" value="308" min="280" max="400"></label>
+                    <label>Rotational_speed_rpm: <input type="number" id="rot_speed" value="1500" min="500" max="3000"></label>
+                    <label>Torque_Nm: <input type="number" id="torque" value="40" min="0" max="100"></label>
+                </div>
+                <div class="col">
+                    <label>Tool_wear_min: <input type="number" id="tool_wear" value="10" min="0" max="250"></label>
+                    <label>Type:
+                        <select id="machine_type">
+                            <option value="L">L</option>
+                            <option value="M" selected>M</option>
+                            <option value="H">H</option>
+                        </select>
+                    </label>
+                    <button id="predict-btn">Get Prediction</button>
+                </div>
+            </div>
+            <div id="prediction-result"></div>
+        </section>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+/* --- JS --- */
+// CSV Upload
+document.getElementById('csvFile').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(event) {
+        const text = event.target.result;
+        displayCSV(text);
+    };
+    reader.readAsText(file);
+});
+
+function displayCSV(csvText) {
+    const rows = csvText.split('\\n').map(r => r.split(','));
+    const tableContainer = document.getElementById('table-container');
+    tableContainer.innerHTML = '';
+
+    const table = document.createElement('table');
+    rows.slice(0, 6).forEach((row, i) => {
+        const tr = document.createElement('tr');
+        row.forEach(cell => {
+            const td = document.createElement(i===0?'th':'td');
+            td.innerText = cell;
+            tr.appendChild(td);
+        });
+        table.appendChild(tr);
+    });
+
+    tableContainer.appendChild(table);
+    document.getElementById('csv-warning').style.display = 'none';
+    document.getElementById('shape-info').innerText = `Shape: ${rows.length} rows x ${rows[0].length} columns`;
+}
+
+// Prediction Button (Simulated)
+document.getElementById('predict-btn').addEventListener('click', function() {
+    const air = parseFloat(document.getElementById('air_temp').value);
+    const process = parseFloat(document.getElementById('process_temp').value);
+    const rot = parseFloat(document.getElementById('rot_speed').value);
+    const torque = parseFloat(document.getElementById('torque').value);
+    const wear = parseFloat(document.getElementById('tool_wear').value);
+    const type = document.getElementById('machine_type').value;
+
+    const temperature_diff = process - air;
+    const power = (2 * Math.PI * rot * torque) / 60;
+
+    let result = '';
+    if (temperature_diff > 10 && power > 1000) {
+        result = `⚠️ MACHINE LIKELY TO FAIL! Probability: 0.85`;
+        document.getElementById('prediction-result').style.color = 'red';
+    } else {
+        result = `✅ Machine is healthy. Failure Probability: 0.15`;
+        document.getElementById('prediction-result').style.color = 'green';
+    }
+
+    document.getElementById('prediction-result').innerText = result;
+});
+
+// Sample Chart.js charts
+const ctx1 = document.getElementById('machine-type-chart').getContext('2d');
+const machineTypeChart = new Chart(ctx1, {
+    type: 'bar',
+    data: {
+        labels: ['L', 'M', 'H'],
+        datasets: [{
+            label: 'Machine Type Distribution',
+            data: [10, 15, 7],
+            backgroundColor: ['#007bff','#28a745','#ffc107']
+        }]
+    }
+});
+
+const ctx2 = document.getElementById('failure-chart').getContext('2d');
+const failureChart = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+        labels: ['No Failure', 'Failure'],
+        datasets: [{
+            label: 'Failure vs Non-Failure',
+            data: [25, 7],
+            backgroundColor: ['#28a745','#dc3545']
+        }]
+    }
+});
+</script>
+</body>
+</html>
