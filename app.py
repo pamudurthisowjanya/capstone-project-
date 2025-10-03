@@ -6,7 +6,6 @@ import seaborn as sns
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix
-
 # -------------------------------
 # Page config
 # -------------------------------
@@ -144,4 +143,5 @@ else:
     # Optional: Feature Importance
     if st.checkbox("Show Feature Importance"):
         importance_df = pd.DataFrame({'Feature': trained_features, 'Importance': model.feature_importances_}).sort_values(by='Importance', ascending=False)
+
         st.dataframe(importance_df)
